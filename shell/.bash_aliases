@@ -68,6 +68,16 @@ if [ -d "$_dotfiles/commands" ]; then
         done < "$_dotfiles/commands/aliases.conf"
     fi
 fi
+
+if [ -x "$_dotfiles/tmux/fix-winsize" ]; then
+    eval "tmux() {
+        if [ -z \"\$TMUX\" ] && [ -t 0 ] && [ -t 1 ]; then
+            \"$_dotfiles/tmux/fix-winsize\" tmux \"\$@\"
+        else
+            command tmux \"\$@\"
+        fi
+    }"
+fi
 unset _dotfiles _f _n _p _c
 
 case ":$PATH:" in

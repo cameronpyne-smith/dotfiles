@@ -107,5 +107,35 @@ mkdir -p "$tmux_plugins"
 pin https://github.com/tmux-plugins/tmux-resurrect.git "$tmux_plugins/tmux-resurrect" cff343cf9e81983d3da0c8562b01616f12e8d548
 pin https://github.com/tmux-plugins/tmux-continuum.git "$tmux_plugins/tmux-continuum" 0698e8f4b17d6454c71bf5212895ec055c578da0
 
+tmux_version=3.8a
+tmux_sha256=fabf29af2d69e2760f3d07aed912f281907290a25ec4459e31e4b8cff154d0c9
+tmux_prefix="$HOME/.local/opt/tmux-$tmux_version"
+if [[ ! -x "$tmux_prefix/bin/tmux" ]]; then
+    missing=()
+    for pkg in build-essential pkg-config libevent-dev libncurses-dev bison; do
+        dpkg -s "$pkg" >/dev/null 2>&1 || missing+=("$pkg")
+    done
+    if [[ ${#missing[@]} -gt 0 ]]; then
+        echo "SKIP  tmux $tmux_version (run: sudo apt install -y ${missing[*]})"
+    else
+        build_dir="$(mktemp -d)"
+        curl -fsSL -o "$build_dir/tmux.tar.gz" "https://github.com/tmux/tmux/releases/download/$tmux_version/tmux-$tmux_version.tar.gz"
+        echo "$tmux_sha256  $build_dir/tmux.tar.gz" | sha256sum -c --quiet
+        tar xzf "$build_dir/tmux.tar.gz" -C "$build_dir"
+        (cd "$build_dir/tmux-$tmux_version" && ./configure --enable-sixel --prefix="$tmux_prefix" >/dev/null && make -j"$(nproc)" >/dev/null 2>&1 && make install >/dev/null)
+        rm -rf "$build_dir"
+        echo "BUILD tmux $tmux_version"
+    fi
+fi
+if [[ -x "$tmux_prefix/bin/tmux" ]]; then
+    running="$(command tmux display-message -p '#{version}' 2>/dev/null || true)"
+    if [[ -n "$running" && "$running" != "$tmux_version" ]]; then
+        echo "SKIP  tmux link (a tmux $running server is running; stop it, then re-run to switch)"
+    else
+        mkdir -p "$HOME/.local/bin"
+        link "$tmux_prefix/bin/tmux" "$HOME/.local/bin/tmux"
+    fi
+fi
+
 echo
 echo "Done."
